@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ESISTUHR文字时间</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --panel:#0d0d0d;     /* 字母面板背景 */
+  --outer:#080808;     /* 窗口外围背景 */
+}
+
+body{
+  background:var(--outer);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  min-height:100vh;
+  overflow:hidden;
+  transition:background .4s ease;
+}
+
+.frame{
+  width:min(92vw,92vh);
+  height:min(92vw,92vh);
+  background:var(--panel);
+  border-radius:2%;
+  box-shadow:
+    0 0 0 1px #2a2a2a,
+    0 10px 50px rgba(0,0,0,0.9),
+    inset 0 0 60px rgba(0,0,0,0.5);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  transition:background .4s ease;
+}
+
+.grid{ width:86%; height:86%; display:grid; }
+.row{ display:grid; }
+/* 德/英(拉丁)版：字号更大、排列更紧凑(中文版不受影响) */
+#g.lat{ width:89%; height:89%; }
+#g.lat .l{ font-size:clamp(18px,5.9vmin,66px); letter-spacing:-0.01em; }
+
+.l{
+  display:flex; justify-content:center; align-items:center;
+  color:var(--off-color,#2b2b2b);
+  font-family:'Segoe UI','Microsoft YaHei','微软雅黑','Arial',Helvetica,sans-serif;
+  font-weight:310;
+  font-size:clamp(16px,5.2vmin,58px);
+  letter-spacing:0;
+  user-select:none; cursor:default;
+  /* 凹刻效果：整条 text-shadow 由 JS 按背景注入(深度 + 刻边 + 外晕) */
+  text-shadow:var(--off-shadow, 0 -1px 0 rgba(0,0,0,.45), 0 1px 0 rgba(255,255,255,.04));
+  transition:color .9s ease, text-shadow .9s ease;
+}
+.l.on{
+  color:#fff;
+  text-shadow:0 0 7px rgba(255,255,255,.98),0 0 14px rgba(255,255,255,.6),0 0 24px rgba(255,255,255,.28);
+}
+
+/* ---- 右上角设置入口 ---- */
+#menu{ position:fixed; top:14px; right:16px; z-index:50; }
+
+#menuBtn{
+  width:20px; height:20px;
+  display:flex; flex-direction:column; justify-content:center; gap:3px;
+  padding:3px; cursor:pointer; opacity:.3;
+  transition:opacity .25s ease;
+}
+#menu.open #menuBtn, #menu.pinned #menuBtn, #menuBtn:hover{ opacity:.9; }
+#menuBtn span{ display:block; height:2px; width:100%; background:#fff; border-radius:2px; }
+
+#panel{
+  position:absolute; top:25px; right:0; width:236px;
+  background:rgba(22,22,24,.94);
+  -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:13px; padding:15px 15px 13px;
+  box-shadow:0 14px 44px rgba(0,0,0,.6);
+  color:#eee; font-family:'Segoe UI',Arial,sans-serif;
+  opacity:0; transform:translateY(-6px); pointer-events:none;
+  transition:opacity .18s ease, transform .18s ease;
+}
+#menu.open #panel, #menu.pinned #panel{ opacity:1; transform:none; pointer-events:auto; }
+
+.sect{ margin-bottom:15px; }
+.sect:last-child{ margin-bottom:0; }
+.lbl{ font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:#8a8a8a; margin-bottom:8px; }
+
+.seg{ display:flex; gap:7px; }
+.seg button{
+  flex:1; padding:7px 0; font-size:12.5px;
+  background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12);
+  color:#ddd; border-radius:8px; cursor:pointer; transition:.15s;
+}
+.seg button:hover{ background:rgba(255,255,255,.13); }
+.seg button.active{ background:#fff; color:#111; font-weight:700; border-color:#fff; }
+
+.swatches{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.sw{ width:26px; height:26px; border-radius:7px; cursor:pointer; border:2px solid transparent; transition:transform .12s; }
+.sw:hover{ transform:scale(1.1); }
+.sw.active{ border-color:#fff; }
+.sw.pick{ position:relative; overflow:hidden; background:conic-gradient(from 0deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00); }
+.sw.pick input{ position:absolute; inset:-6px; opacity:0; cursor:pointer; }
+
+.tabs{ display:flex; gap:6px; margin-bottom:9px; }
+.tab{ flex:1; padding:5px 0; font-size:11.5px; background:transparent; border:1px solid rgba(255,255,255,.14); color:#bbb; border-radius:7px; cursor:pointer; transition:.15s; }
+.tab:hover{ background:rgba(255,255,255,.08); }
+.tab.active{ background:rgba(255,255,255,.9); color:#111; font-weight:700; border-color:#fff; }
+.tabpane[hidden]{ display:none; }
+.materials{ display:grid; grid-template-columns:repeat(4,1fr); gap:7px; max-height:196px; overflow-y:auto; padding-right:4px; }
+.materials::-webkit-scrollbar{ width:6px; }
+.materials::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.18); border-radius:3px; }
+.mat{ aspect-ratio:1/1; border-radius:7px; cursor:pointer; background-size:cover; background-position:center; border:2px solid transparent; transition:transform .12s, border-color .15s; }
+.mat:hover{ transform:scale(1.07); }
+.mat.active{ border-color:#fff; }
+
+#fsBtn{
+  width:100%; padding:8px 0; font-size:12.5px;
+  background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12);
+  color:#ddd; border-radius:8px; cursor:pointer; transition:.15s;
+}
+#fsBtn:hover{ background:rgba(255,255,255,.13); }
+.hint{ font-size:11px; color:#8f8f8f; line-height:1.7; margin-top:8px; }
+.kbd{ display:inline-block; min-width:16px; text-align:center; padding:1px 6px; border:1px solid rgba(255,255,255,.25); border-radius:4px; background:rgba(255,255,255,.07); font-size:11px; color:#ddd; }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="grid" id="g"></div>
+</div>
+
+<div id="menu">
+  <div id="menuBtn" title="设置"><span></span><span></span><span></span></div>
+  <div id="panel">
+    <div class="sect">
+      <div class="lbl">语言 · Sprache</div>
+      <div class="seg" id="langSeg">
+        <button data-lang="de">DE</button>
+        <button data-lang="en">EN</button>
+        <button data-lang="zh">中文</button>
+      </div>
+    </div>
+    <div class="sect">
+      <div class="lbl">表盘背景</div>
+      <div class="tabs">
+        <button class="tab active" data-tab="solid">纯色</button>
+        <button class="tab" data-tab="adv">高级</button>
+      </div>
+      <div class="tabpane" id="pane-solid">
+        <div class="swatches" id="swatches"></div>
+      </div>
+      <div class="tabpane" id="pane-adv" hidden>
+        <div class="materials" id="materials"></div>
+      </div>
+    </div>
+    <div class="sect">
+      <div class="lbl">全屏</div>
+      <button id="fsBtn">进入全屏</button>
+      <div class="hint"><span class="kbd">F</span> 进入全屏 &nbsp;·&nbsp; <span class="kbd">ESC</span> 退出</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ 多语言定义：每种语言 = 字母矩阵 + 词坐标 + 时间→词逻辑 ============ */
+const LANGS = {
+  // ---------- 德语（QLOCKTWO 经典布局） ----------
+  de: {
+    label: 'Deutsch',
+    grid: [
+      ['E','S','K','I','S','T','A','F','Ü','N','F'],
+      ['Z','E','H','N','Z','W','A','N','Z','I','G'],
+      ['D','R','E','I','V','I','E','R','T','E','L'],
+      ['V','O','R','F','U','N','K','N','A','C','H'],
+      ['H','A','L','B','A','E','L','F','Ü','N','F'],
+      ['E','I','N','S','X','A','M','Z','W','E','I'],
+      ['D','R','E','I','P','M','J','V','I','E','R'],
+      ['S','E','C','H','S','N','L','A','C','H','T'],
+      ['S','I','E','B','E','N','Z','W','Ö','L','F'],
+      ['Z','E','H','N','E','U','N','K','U','H','R'],
+    ],
+    W: {
+      ES:[[0,0],[0,1]], IST:[[0,3],[0,4],[0,5]],
+      FM:[[0,7],[0,8],[0,9],[0,10]], ZM:[[1,0],[1,1],[1,2],[1,3]],
+      ZWA:[[1,4],[1,5],[1,6],[1,7],[1,8],[1,9],[1,10]],
+      VTL:[[2,4],[2,5],[2,6],[2,7],[2,8],[2,9],[2,10]],
+      VOR:[[3,0],[3,1],[3,2]], NACH:[[3,7],[3,8],[3,9],[3,10]],
+      HLB:[[4,0],[4,1],[4,2],[4,3]],
+      H1:[[5,0],[5,1],[5,2],[5,3]], H2:[[5,7],[5,8],[5,9],[5,10]],
+      H3:[[6,0],[6,1],[6,2],[6,3]], H4:[[6,7],[6,8],[6,9],[6,10]],
+      H5:[[4,7],[4,8],[4,9],[4,10]], H6:[[7,0],[7,1],[7,2],[7,3],[7,4]],
+      H7:[[8,0],[8,1],[8,2],[8,3],[8,4],[8,5]], H8:[[7,7],[7,8],[7,9],[7,10]],
+      H9:[[9,3],[9,4],[9,5],[9,6]], H10:[[9,0],[9,1],[9,2],[9,3]],
+      H11:[[4,5],[4,6],[4,7]], H12:[[8,6],[8,7],[8,8],[8,9],[8,10]],
+      UHR:[[9,8],[9,9],[9,10]],
+    },
+    HW: {1:'H1',2:'H2',3:'H3',4:'H4',5:'H5',6:'H6',7:'H7',8:'H8',9:'H9',10:'H10',11:'H11',12:'H12'},
+    resolve(h, m) {
+      const r = Math.round(m/5)*5, hr = h%12||12, nx = hr%12+1, b = ['ES','IST'];
+      if (r===0||r===60) return [...b,'UHR',this.HW[r===60?nx:hr]];
+      if (r===5)  return [...b,'FM','NACH',this.HW[hr]];
+      if (r===10) return [...b,'ZM','NACH',this.HW[hr]];
+      if (r===15) return [...b,'VTL','NACH',this.HW[hr]];
+      if (r===20) return [...b,'ZWA','NACH',this.HW[hr]];
+      if (r===25) return [...b,'FM','VOR','HLB',this.HW[nx]];
+      if (r===30) return [...b,'HLB',this.HW[nx]];
+      if (r===35) return [...b,'FM','NACH','HLB',this.HW[nx]];
+      if (r===40) return [...b,'ZWA','VOR',this.HW[nx]];
+      if (r===45) return [...b,'VTL','VOR',this.HW[nx]];
+      if (r===50) return [...b,'ZM','VOR',this.HW[nx]];
+      if (r===55) return [...b,'FM','VOR',this.HW[nx]];
+      return b;
+    },
+  },
+
+  // ---------- 英语（英式 past/to 逻辑） ----------
+  en: {
+    label: 'English',
+    grid: [
+      ['I','T','L','I','S','A','S','A','M','P','M'],
+      ['A','C','Q','U','A','R','T','E','R','D','C'],
+      ['T','W','E','N','T','Y','F','I','V','E','X'],
+      ['H','A','L','F','S','T','E','N','F','T','O'],
+      ['P','A','S','T','E','R','U','N','I','N','E'],
+      ['O','N','E','S','I','X','T','H','R','E','E'],
+      ['F','O','U','R','F','I','V','E','T','W','O'],
+      ['E','I','G','H','T','E','L','E','V','E','N'],
+      ['S','E','V','E','N','T','W','E','L','V','E'],
+      ['T','E','N','S','E','O','C','L','O','C','K'],
+    ],
+    W: {
+      IT:[[0,0],[0,1]], IS:[[0,3],[0,4]],
+      QUARTER:[[1,2],[1,3],[1,4],[1,5],[1,6],[1,7],[1,8]],
+      TWENTY:[[2,0],[2,1],[2,2],[2,3],[2,4],[2,5]],
+      FM:[[2,6],[2,7],[2,8],[2,9]],                                  // FIVE (min)
+      HALF:[[3,0],[3,1],[3,2],[3,3]],
+      TM:[[3,5],[3,6],[3,7]],                                        // TEN (min)
+      TO:[[3,9],[3,10]],
+      PAST:[[4,0],[4,1],[4,2],[4,3]],
+      H9:[[4,7],[4,8],[4,9],[4,10]],
+      H1:[[5,0],[5,1],[5,2]], H6:[[5,3],[5,4],[5,5]], H3:[[5,6],[5,7],[5,8],[5,9],[5,10]],
+      H4:[[6,0],[6,1],[6,2],[6,3]], H5:[[6,4],[6,5],[6,6],[6,7]], H2:[[6,8],[6,9],[6,10]],
+      H8:[[7,0],[7,1],[7,2],[7,3],[7,4]], H11:[[7,5],[7,6],[7,7],[7,8],[7,9],[7,10]],
+      H7:[[8,0],[8,1],[8,2],[8,3],[8,4]], H12:[[8,5],[8,6],[8,7],[8,8],[8,9],[8,10]],
+      H10:[[9,0],[9,1],[9,2]], OCLOCK:[[9,5],[9,6],[9,7],[9,8],[9,9],[9,10]],
+    },
+    HW: {1:'H1',2:'H2',3:'H3',4:'H4',5:'H5',6:'H6',7:'H7',8:'H8',9:'H9',10:'H10',11:'H11',12:'H12'},
+    resolve(h, m) {
+      const r = Math.round(m/5)*5, hr = h%12||12, nx = hr%12+1, b = ['IT','IS'];
+      if (r===0||r===60) return [...b,'OCLOCK',this.HW[r===60?nx:hr]];
+      if (r===5)  return [...b,'FM','PAST',this.HW[hr]];
+      if (r===10) return [...b,'TM','PAST',this.HW[hr]];
+      if (r===15) return [...b,'QUARTER','PAST',this.HW[hr]];
+      if (r===20) return [...b,'TWENTY','PAST',this.HW[hr]];
+      if (r===25) return [...b,'TWENTY','FM','PAST',this.HW[hr]];
+      if (r===30) return [...b,'HALF','PAST',this.HW[hr]];
+      if (r===35) return [...b,'TWENTY','FM','TO',this.HW[nx]];
+      if (r===40) return [...b,'TWENTY','TO',this.HW[nx]];
+      if (r===45) return [...b,'QUARTER','TO',this.HW[nx]];
+      if (r===50) return [...b,'TM','TO',this.HW[nx]];
+      if (r===55) return [...b,'FM','TO',this.HW[nx]];
+      return b;
+    },
+  },
+
+  // ---------- 中文（现在是 + 时段 + X点 + Y分/半/整） ----------
+  zh: {
+    label: '中文',
+    grid: [
+      ['现','在','是','时','间','昼','上','午','下','午','夜'],
+      ['十','一','点','半','四','点','五','点','半','六','八'],
+      ['七','点','半','一','九','点','半','四','十','五','分'],
+      ['四','十','分','三','十','五','分','零','五','分','七'],
+      ['六','二','十','五','分','二','十','分','五','十','分'],
+      ['五','三','点','半','六','点','十','二','点','半','点'],
+      ['十','点','八','点','三','十','分','一','零','五','分'],
+      ['六','三','五','十','五','分','二','十','五','分','整'],
+      ['三','四','十','五','分','五','十','分','二','十','分'],
+      ['二','十','分','八','四','十','分','三','十','五','分'],
+    ],
+    W: {
+      NOW:[[0,0],[0,1],[0,2]],
+      AM:[[0,6],[0,7]], ZHOU:[[0,5]], PM:[[0,8],[0,9]], YE:[[0,10]],
+      SH1:[[2,3],[5,10]], SH2:[[5,7],[5,8]], SH3:[[5,1],[5,2]], SH4:[[1,4],[1,5]],
+      SH5:[[1,6],[1,7]], SH6:[[5,4],[5,5]], SH7:[[2,0],[2,1]], SH8:[[6,2],[6,3]],
+      SH9:[[2,4],[2,5]], SH10:[[6,0],[6,1]], SH11:[[1,0],[1,1],[1,2]], SH12:[[5,6],[5,7],[5,8]],
+      BH1:[[2,3],[5,10],[5,9]], BH2:[[5,7],[5,8],[5,9]], BH3:[[5,1],[5,2],[5,3]], BH4:[[1,4],[1,5],[1,8]],
+      BH5:[[1,6],[1,7],[1,8]], BH6:[[5,4],[5,5],[5,9]], BH7:[[2,0],[2,1],[2,2]], BH8:[[6,2],[6,3],[5,9]],
+      BH9:[[2,4],[2,5],[2,6]], BH10:[[6,0],[6,1],[5,9]], BH11:[[1,0],[1,1],[1,2],[1,3]], BH12:[[5,6],[5,7],[5,8],[5,9]],
+      M5:[[3,7],[3,8],[3,9]], M10:[[3,1],[3,2]], M15:[[3,4],[3,5],[3,6]], M20:[[4,5],[4,6],[4,7]],
+      M25:[[4,1],[4,2],[4,3],[4,4]], M35:[[3,3],[3,4],[3,5],[3,6]], M40:[[3,0],[3,1],[3,2]],
+      M45:[[2,7],[2,8],[2,9],[2,10]], M50:[[4,8],[4,9],[4,10]], M55:[[7,2],[7,3],[7,4],[7,5]],
+      ZHENG:[[7,10]],
+    },
+    resolve(h, m) {
+      let r = Math.round(m/5)*5, hh = h;
+      if (r===60) { r=0; hh=(h+1)%24; }
+      const hr = (hh%12)||12;
+      let seg;
+      if (hh>=5 && hh<=10) seg='AM';        // 上午
+      else if (hh>=11 && hh<=12) seg='ZHOU'; // 昼（中午前后）
+      else if (hh>=13 && hh<=18) seg='PM';   // 下午
+      else seg='YE';                         // 夜（晚间/凌晨）
+      const base = ['NOW', seg];
+      if (r===0)  return [...base, 'SH'+hr, 'ZHENG'];  // X点整
+      if (r===30) return [...base, 'BH'+hr];           // X点半
+      return [...base, 'SH'+hr, 'M'+r];                // X点 Y分
+    },
+  },
+};
+
+/* ============ 状态 + 持久化 ============ */
+const BGS = ['#0d0d0d','#000000','#1a1a1c','#0d1626','#0c1f18','#1e0d12'];
+const MATERIALS = [{"name":"岩板","file":"stone-slate.png","color":"#252322"},{"name":"拉丝铝","file":"metal-alu.png","color":"#808084"},{"name":"胡桃木","file":"wood-walnut.png","color":"#291b17"},{"name":"金属","file":"metal-02.jpg","color":"#b0b0b0"},{"name":"灰水泥","file":"cement-01.jpg","color":"#2e2d2b"},{"name":"灰水泥2","file":"cement-02.jpg","color":"#a9a9a9"},{"name":"花岗岩","file":"granite-00.png","color":"#47474c"},{"name":"花岗岩1","file":"granite-01.jpg","color":"#383838"},{"name":"花岗岩2","file":"granite-02.jpg","color":"#414141"},{"name":"花岗岩3","file":"granite-03.jpg","color":"#0e110d"},{"name":"花岗岩4","file":"granite-04.jpg","color":"#3e3e3e"},{"name":"花岗岩5","file":"granite-05.jpg","color":"#7c7062"},{"name":"花岗岩6","file":"granite-06.jpg","color":"#5b5d59"},{"name":"花岗岩7","file":"granite-07.jpg","color":"#3a3534"},{"name":"花岗岩8","file":"granite-08.jpg","color":"#949494"},{"name":"花岗岩9","file":"granite-09.jpg","color":"#67686d"},{"name":"花岗岩10","file":"granite-10.jpg","color":"#d5d4c4"},{"name":"花岗岩11","file":"granite-11.jpg","color":"#a8aac1"},{"name":"花岗岩12","file":"granite-12.jpg","color":"#d5d4d2"}];
+const frameEl = document.querySelector('.frame');
+let curCode, cur, cells, curBg, curMat;
+
+function darken(hex, f){
+  const n = parseInt(hex.slice(1),16);
+  const r = Math.round(((n>>16)&255)*f), g = Math.round(((n>>8)&255)*f), b = Math.round((n&255)*f);
+  return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+/* 根据材质/底色亮度，模拟「表面开孔雕刻」效果：
+   - 未点亮字 = 看进孔内的暗色
+   - 顶部 text-shadow 暗 = 孔上沿的阴影(凹陷深度感)
+   - 底部 text-shadow 亮 = 孔下沿被环境光反射的微亮(锐利凹边)
+   亮度越高(浅色材质)，反差越大；越暗(深色材质)，反差越柔 */
+function applyEngrave(hex, isMat){
+  const n = parseInt(hex.slice(1),16);
+  const r=(n>>16)&255, g=(n>>8)&255, b=n&255;
+  const L = (0.299*r + 0.587*g + 0.114*b) / 255;   // 0~1 感知亮度
+  let off, sh;
+  if (isMat) {
+    // 材质表面纹理繁杂，需要更强的「刻进表面」边缘定义
+    if (L > 0.50) {            // 浅色石材/金属
+      off = '#141414';
+      sh  = '0 -1.5px 1px rgba(0,0,0,.5), 0 1.5px 1px rgba(255,255,255,.5)';
+    } else if (L > 0.20) {     // 中等
+      off = '#0b0b0b';
+      sh  = '0 -1.5px 1px rgba(0,0,0,.62), 0 1.5px 1px rgba(255,255,255,.28)';
+    } else if (L > 0.10) {     // 偏暗(胡桃木、岩板、灰水泥)
+      off = '#060606';
+      sh  = '0 -1.5px 0 rgba(0,0,0,.55), 0 1.5px 1px rgba(255,255,255,.16)';
+    } else {                   // 极暗(花岗岩3)：延续「越暗→字越深」逻辑, 最深刻孔 + 强下沿高光保证可读
+      off = '#000000';
+      sh  = '0 -1.5px 0 rgba(0,0,0,.6), 0 1.5px 1px rgba(255,255,255,.22), 0 0 3px rgba(0,0,0,.5)';
+    }
+  } else {
+    // 纯色背景：保持低调的 QLOCKTWO 面板观感
+    if (L > 0.55) {
+      off = '#1a1a1a'; sh = '0 -1px 0 rgba(0,0,0,.55), 0 1px 0 rgba(255,255,255,.32)';
+    } else if (L > 0.32) {
+      off = '#0e0e0e'; sh = '0 -1px 0 rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.18)';
+    } else if (L > 0.12) {
+      off = '#000000'; sh = '0 -1px 0 rgba(0,0,0,.55), 0 1px 0 rgba(255,255,255,.1)';
+    } else {
+      off = '#2b2b2b'; sh = '0 -1px 0 rgba(0,0,0,.3), 0 1px 0 rgba(255,255,255,.04)';
+    }
+  }
+  const s = document.documentElement.style;
+  s.setProperty('--off-color', off);
+  s.setProperty('--off-shadow', sh);
+}
+function persist(){ try{ localStorage.setItem('qlock', JSON.stringify({lang:curCode, bg:curBg, mat:curMat})); }catch(e){} }
+function restore(){ try{ return JSON.parse(localStorage.getItem('qlock')||'{}'); }catch(e){ return {}; } }
+
+/* ============ 渲染 ============ */
+const gridEl = document.getElementById('g');
+function buildGrid(){
+  gridEl.innerHTML = '';
+  gridEl.style.gridTemplateRows = 'repeat('+cur.grid.length+',1fr)';
+  cells = cur.grid.map(row => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'row';
+    rowEl.style.gridTemplateColumns = 'repeat('+row.length+',1fr)';
+    gridEl.appendChild(rowEl);
+    return row.map(ch => {
+      const s = document.createElement('span');
+      s.className = 'l';
+      s.textContent = ch;
+      rowEl.appendChild(s);
+      return s;
+    });
+  });
+}
+function tick(){
+  const now = new Date();
+  const keys = cur.resolve(now.getHours(), now.getMinutes());
+  const on = new Set(keys.flatMap(k => (cur.W[k]||[]).map(([r,c]) => r+','+c)));
+  cells.forEach((row,r) => row.forEach((s,c) => s.classList.toggle('on', on.has(r+','+c))));
+}
+
+/* ============ 设置操作 ============ */
+function setLang(code){
+  if (!LANGS[code]) code = 'de';
+  curCode = code; cur = LANGS[code];
+  document.documentElement.setAttribute('lang', code);
+  gridEl.classList.toggle('lat', code !== 'zh');   // 德/英启用大字号紧凑版
+  buildGrid(); tick();
+  document.querySelectorAll('#langSeg button').forEach(b =>
+    b.classList.toggle('active', b.dataset.lang === code));
+  persist();
+}
+function applyBg(hex){
+  curBg = hex; curMat = null;
+  frameEl.style.backgroundImage = 'none';
+  document.documentElement.style.setProperty('--panel', hex);
+  document.documentElement.style.setProperty('--outer', darken(hex, 0.6));
+  applyEngrave(hex, false);
+  document.querySelectorAll('.sw[data-bg]').forEach(s =>
+    s.classList.toggle('active', s.dataset.bg.toLowerCase() === hex.toLowerCase()));
+  document.querySelectorAll('.mat').forEach(d => d.classList.remove('active'));
+  const pick = document.getElementById('bgPick'); if (pick) pick.value = hex;
+  persist();
+}
+function applyMaterial(file){
+  curMat = file; curBg = null;
+  const m = MATERIALS.find(x => x.file === file);
+  frameEl.style.backgroundImage = 'url("assets/materials/' + file + '")';
+  frameEl.style.backgroundSize = 'cover';        // 等比裁切为表盘 1:1，不拉伸变形
+  frameEl.style.backgroundPosition = 'center';
+  // 外围背景 = 该材质同色系的暗纯色
+  document.documentElement.style.setProperty('--outer', (m && m.color) ? darken(m.color, 0.7) : '#080808');
+  if (m && m.color) applyEngrave(m.color, true);
+  document.querySelectorAll('.sw').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.mat').forEach(d => d.classList.toggle('active', d.dataset.mat === file));
+  persist();
+}
+
+/* ============ 设置面板 UI ============ */
+const menu = document.getElementById('menu');
+const menuBtn = document.getElementById('menuBtn');
+const swWrap = document.getElementById('swatches');
+
+// 背景色块
+BGS.forEach(hex => {
+  const sw = document.createElement('div');
+  sw.className = 'sw'; sw.dataset.bg = hex; sw.style.background = hex;
+  sw.title = hex;
+  sw.addEventListener('click', () => { applyBg(hex); menu.classList.add('pinned'); });
+  swWrap.appendChild(sw);
+});
+// 自定义取色块
+const pickWrap = document.createElement('label');
+pickWrap.className = 'sw pick'; pickWrap.title = '自定义颜色';
+const pick = document.createElement('input');
+pick.type = 'color'; pick.id = 'bgPick'; pick.value = '#0d0d0d';
+pick.addEventListener('input', () => { applyBg(pick.value); menu.classList.add('pinned'); });
+pickWrap.appendChild(pick);
+swWrap.appendChild(pickWrap);
+
+// 材质缩略网格（高级）
+const matWrap = document.getElementById('materials');
+MATERIALS.forEach(m => {
+  const d = document.createElement('div');
+  d.className = 'mat';
+  d.dataset.mat = m.file;
+  d.title = m.name;
+  d.style.backgroundImage = 'url("assets/thumbs/' + m.file + '")';
+  d.addEventListener('click', () => { applyMaterial(m.file); menu.classList.add('pinned'); });
+  matWrap.appendChild(d);
+});
+// 纯色 / 高级 标签切换
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
+  document.getElementById('pane-solid').hidden = t.dataset.tab !== 'solid';
+  document.getElementById('pane-adv').hidden = t.dataset.tab !== 'adv';
+  menu.classList.add('pinned');
+}));
+
+// 语言切换
+document.getElementById('langSeg').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-lang]');
+  if (btn) { setLang(btn.dataset.lang); menu.classList.add('pinned'); }
+});
+
+// 悬停显示 / 点击固定
+let hideTimer;
+menu.addEventListener('mouseenter', () => { clearTimeout(hideTimer); menu.classList.add('open'); });
+menu.addEventListener('mouseleave', () => {
+  hideTimer = setTimeout(() => { if (!menu.classList.contains('pinned')) menu.classList.remove('open'); }, 220);
+});
+menuBtn.addEventListener('click', e => { e.stopPropagation(); menu.classList.toggle('pinned'); });
+document.addEventListener('click', e => {
+  if (!menu.contains(e.target)) { menu.classList.remove('pinned'); menu.classList.remove('open'); }
+});
+
+/* ============ 全屏（F 进入 / ESC 退出） ============ */
+const FS = window.clockAPI || {};   // 由 preload 注入；浏览器直接打开时降级为空
+document.getElementById('fsBtn').addEventListener('click', () => { FS.enterFullscreen && FS.enterFullscreen(); });
+window.addEventListener('keydown', e => {
+  const tag = (e.target.tagName||'').toLowerCase();
+  if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+  if (e.key === 'f' || e.key === 'F') { e.preventDefault(); FS.enterFullscreen && FS.enterFullscreen(); }
+  else if (e.key === 'Escape') { FS.exitFullscreen && FS.exitFullscreen(); menu.classList.remove('pinned','open'); }
+});
+
+/* ============ 初始化 ============ */
+const saved = restore();
+if (saved.mat && MATERIALS.some(m => m.file === saved.mat)) {
+  applyMaterial(saved.mat);
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === 'adv'));
+  document.getElementById('pane-solid').hidden = true;
+  document.getElementById('pane-adv').hidden = false;
+} else {
+  applyBg(saved.bg || '#0d0d0d');
+}
+setLang(saved.lang || 'de');
+setInterval(tick, 10000);   // 每 10s 检查，绝不错过任何 5 分钟边界
+</script>
+</body>
+</html>

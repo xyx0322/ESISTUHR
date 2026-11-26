@@ -1,0 +1,90 @@
+{
+  "name": "esistuhr-clock",
+  "version": "1.0.3",
+  "description": "ESISTUHR word clock (DE/EN/ZH)",
+  "main": "main.js",
+  "author": "ESISTUHR",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node verify.js",
+    "dist": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:store": "electron-builder --win appx --config scripts/store.cjs"
+  },
+  "build": {
+    "appId": "com.esistuhr.clock",
+    "productName": "ESISTUHR文字时间",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "assets/**/*",
+      "LICENSE",
+      "ASSETS.md"
+    ],
+    "asarUnpack": [
+      "assets/**/*"
+    ],
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.utilities",
+      "artifactName": "ESISTUHR-mac-${arch}.${ext}"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ESISTUHR文字时间",
+      "artifactName": "ESISTUHR-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "ESISTUHR-portable.${ext}"
+    },
+    "appx": {
+      "applicationId": "ESISTUHRClock",
+      "displayName": "ESISTUHR文字时间",
+      "backgroundColor": "#0d0d0d",
+      "languages": [
+        "zh-CN",
+        "en-US",
+        "de-DE"
+      ],
+      "artifactName": "ESISTUHR-store-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^42.3.2",
+    "electron-builder": "^26.8.1"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

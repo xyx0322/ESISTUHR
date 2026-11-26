@@ -1,0 +1,16 @@
+node_modules/
+dist/
+out/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.env
+.env.*
+*.pfx
+*.p12
+*.pem
+*.key
+*.provisionprofile
+*.mobileprovision
